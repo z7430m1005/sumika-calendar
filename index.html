@@ -339,7 +339,7 @@ const MANUAL=DATA.manual||[];
 // 担当スタッフ（カードごと。ページ自身に保存される）
 // 確定済みの予定の変更（種類の変更・削除）。キーは元のカードのキー
 const EDITS=DATA.edits||{};
-const ASSIGN=(()=>{const a={};DATA.rows.forEach(r=>{if(r.who.length)a[r.id]=r.who});return a})();
+const ASSIGN=DATA.assign||(()=>{const a={};DATA.rows.forEach(r=>{if(r.who.length)a[r.id]=r.who});return a})();
 // 希望シフト（澄家_シフト管理「希望シフト入力」より。月→名前→日ごとの〇△✕、-は未回答）。編集できる人にだけ表示
 const STAFF=DATA.info.staff||[];
 const AVAIL={};
@@ -636,23 +636,30 @@ let canWrite=false,art=null,editingId=null;
 async function saveAssign(it,picked,msg){const show=(t)=>{msg.textContent=t;msg.hidden=false};
   const k=ckey(it),prev=staffOf(it);show("保存しています…");
   let d;try{d=await window.APIPOST({action:"assign",id:k,who:picked,prev:prev})}catch(e){show("通信できませんでした。もう一度「担当を保存」を押してください。");return}
-  const after=(t)=>{if(d.who&&d.who.length)ASSIGN[k]=d.who;else delete ASSIGN[k];render();renderStaff(it);const m=$("asg-msg");m.textContent=t;m.hidden=false};
+  const after=(t)=>{const w=d.who||[];if(w.length)ASSIGN[k]=w;else delete ASSIGN[k];
+    window.CACHEPATCH(c=>{c.assign=c.assign||{};if(w.length)c.assign[k]=w;else delete c.assign[k];(c.rows||[]).forEach(r=>{if(r.id===k)r.who=w})});
+    render();renderStaff(it);const m=$("asg-msg");m.textContent=t;m.hidden=false};
   if(d.ok)return after("保存しました（"+(d.who.length?d.who.join("・"):"担当なし")+"）"+(window.TRIAL?"。試し中のため、次の自動更新で今のカレンダーの担当に戻ります":""));
   if(d.error==="conflict")return after("ほかの人が先に変更していました。今の担当を確かめて、もう一度選んでください。");
   show(window.LGERR(d.error))}
 // ===== 手動予定・予定の変更の保存（シートの「手動予定」「予定の変更」タブへ）。保存できたら同じ月・位置で読み込み直す =====
 function reloadKeep(){try{localStorage.setItem("sumika-restore",JSON.stringify({t:Date.now(),m:month,y:locked()?lockY:window.scrollY,f:filter,s:staffF}))}catch(e){}location.reload()}
-async function saveJson(o,msg,after){const show=(t)=>{if(msg){msg.textContent=t;msg.hidden=false}};show("保存しています…");
+window.RELOADKEEP=reloadKeep;
+async function saveJson(o,msg,after,patch){const show=(t)=>{if(msg){msg.textContent=t;msg.hidden=false}};show("保存しています…");
   let d;try{d=await window.APIPOST(o)}catch(e){show("通信できませんでした。もう一度保存してください。");return false}
-  if(d.ok){if(after)await after();show("保存しました。画面を読み込み直します…");reloadKeep();return true}
+  if(d.ok){if(after)await after();if(patch)window.CACHEPATCH(patch);show("保存しました");reloadKeep();return true}
   if(d.error==="conflict"){show("ほかの人が先に変更していました。画面を読み込み直すので、確かめてからもう一度どうぞ。");setTimeout(reloadKeep,2500);return false}
   show(d.error==="bad_date"?"日付を選んでください。":window.LGERR(d.error));return false}
 async function saveManual(id,m,msg){const prev=MANUAL.find(x=>x.id===id)||null;
   const ok=await saveJson({action:"manual",id:id,m:m,prev:prev},msg,async()=>{
     // 消した手動予定に担当が付いていたら、担当も外す
-    const k="m:"+id;if(!m&&ASSIGN[k]&&ASSIGN[k].length){try{await window.APIPOST({action:"assign",id:k,who:[],prev:ASSIGN[k]})}catch(e){}}});
+    const k="m:"+id;if(!m&&ASSIGN[k]&&ASSIGN[k].length){try{await window.APIPOST({action:"assign",id:k,who:[],prev:ASSIGN[k]})}catch(e){}
+      window.CACHEPATCH(c=>{if(c.assign)delete c.assign[k]})}},
+    // 覚えている予定も同じように直す（読み込み直したとき、待たずに新しい中身で出すため）
+    c=>{c.manual=c.manual||[];const i=c.manual.findIndex(x=>x.id===id);if(m){if(i>=0)c.manual[i]=m;else c.manual.push(m)}else if(i>=0)c.manual.splice(i,1)});
   if(!ok){const b=$("m-save");if(b)b.disabled=false}}
-async function saveEdit(k0,v,msg){await saveJson({action:"edit",key:k0,e:v,prev:EDITS[k0]||null},msg)}
+async function saveEdit(k0,v,msg){await saveJson({action:"edit",key:k0,e:v,prev:EDITS[k0]||null},msg,null,
+  c=>{c.edits=c.edits||{};if(v)c.edits[k0]=v;else delete c.edits[k0]})}
 window.APPEDIT=(on,avail)=>{canWrite=on;$("fab").hidden=!on;if(avail)Object.assign(AVAIL,avail);render()};
 const SITEOPTS=FAC_M.filter(r=>r.use).map((f,i)=>({v:"f"+i,site:f.site,fac:f.name,label:f.site+"｜"+f.name}));
 $("m-site").innerHTML=SITEOPTS.map(o=>'<option value="'+o.v+'">'+esc(o.label)+'</option>').join("")+'<option value="etc">その他（商談・内覧など）</option><option value="new">＋ 新しい現場（スポット）</option>';
@@ -759,12 +766,24 @@ function FIT(){document.querySelectorAll(".day-head").forEach(h=>{const m=h.quer
   for(let s=22;over();s-=2){if(s<14){m.classList.add("wrap");break}m.classList.add("fit");m.style.setProperty("--ms",s+"px")}})}
 new MutationObserver(FIT).observe(document.getElementById("days"),{childList:true});
 addEventListener("resize",FIT);
-document.getElementById("days").innerHTML='<p class="notice">読み込み中…</p>';
-fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec?api=data").then(r=>r.json()).then(d=>{
-  if(d.info&&d.info.src)document.getElementById("src").textContent=d.info.src;
-  APP(d);
-  if(EDIT_PENDING)APPEDIT(true,EDIT_PENDING);
-}).catch(()=>{document.getElementById("days").innerHTML='<p class="notice">予定を読み込めませんでした。しばらくしてから開き直してください。</p>'});
+// 速く出す（ジン 12/5「動作が遅い」）：前回の予定をこの端末に覚えておき、まずそれで表示。
+// 裏で最新を読み、変わっていたら同じ月・位置のまま差し替える。保存したときは覚えている予定も書き換える。
+const CK="sumika-data";
+const strip=(d)=>{const o=Object.assign({},d);delete o.at;return JSON.stringify(o)};
+let CACHED=null,STARTED=false;
+try{CACHED=JSON.parse(localStorage.getItem(CK)||"null")}catch(e){}
+window.CACHEPATCH=(f)=>{try{const d=JSON.parse(localStorage.getItem(CK)||"null");if(!d)return;f(d);localStorage.setItem(CK,JSON.stringify(d))}catch(e){}};
+function START(d){STARTED=true;if(d.info&&d.info.src)document.getElementById("src").textContent=d.info.src;APP(d);if(EDIT_PENDING)APPEDIT(true,EDIT_PENDING)}
+if(CACHED){try{START(CACHED)}catch(e){CACHED=null;STARTED=false}}
+if(!STARTED)document.getElementById("days").innerHTML='<p class="notice">読み込み中…</p>';
+fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec?api=data").then(r=>r.text()).then(t=>{const d=JSON.parse(t);
+  try{localStorage.setItem(CK,t)}catch(e){}
+  if(!STARTED)return START(d);
+  if(strip(d)===strip(CACHED))return;
+  // 詳細や入力の画面を開いている間は待ってから差し替える
+  (function swap(){const open=!document.getElementById("sheet").hidden||!document.getElementById("fsheet").hidden;
+    if(open)return setTimeout(swap,1000);if(window.RELOADKEEP)RELOADKEEP();else location.reload()})();
+}).catch(()=>{if(!STARTED)document.getElementById("days").innerHTML='<p class="notice">予定を読み込めませんでした。しばらくしてから開き直してください。</p>'});
 
 // ===== 編集する人のGoogleログイン（右上）。ログインできた人にだけ担当えらびを出す =====
 // 一度Googleでログインできたら、アプリの「ログイン中の印」をこの端末に覚えておき、次からはそれで入る（60日。ジン 12/5「一度ログインするだけで」）
