@@ -254,14 +254,6 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
     </div>
     <div class="filters" role="group" aria-label="現場で絞り込む">
       <button class="chip" id="f-all" data-f="all" aria-pressed="true">すべて</button>
-      <button class="chip" id="f-ao" data-f="AO" aria-pressed="false">AO</button>
-      <button class="chip" id="f-villa" data-f="ヴィラ本部" aria-pressed="false">ヴィラ本部</button>
-      <button class="chip" id="f-cs" data-f="コンフォートスタジオ" aria-pressed="false">コンフォート</button>
-      <button class="chip" id="f-cy" data-f="Cy MOTOBU" aria-pressed="false">Cy</button>
-      <button class="chip" id="f-hk" data-f="HOKUSAI　那覇金城" aria-pressed="false">HOKUSAI</button>
-      <button class="chip" id="f-sh" data-f="ShakeHands" aria-pressed="false">奥武島</button>
-      <button class="chip" id="f-nn" data-f="Nanaman" aria-pressed="false">Nanaman</button>
-      <button class="chip" id="f-hhy" data-f="HH.Y" aria-pressed="false">HH.Y</button>
       <select class="staff-sel" id="staff-f" aria-label="スタッフで絞り込む"><option value="">スタッフ ▼</option></select>
     </div>
     <div class="legend" aria-label="色とアイコンの意味">
@@ -333,7 +325,13 @@ function APP(DATA){
 const Y=2026;
 const START={"AO":"11:00","ヴィラ本部":"10:00","コンフォートスタジオ":"11:00","Cy MOTOBU":"11:00","HOKUSAI　那覇金城":"10:00","ShakeHands":"11:00","HH.Y":"11:00","Nanaman":"11:00"};
 const PRESTART={"Cy MOTOBU":"08:00"}; // 事前清掃だけ開始時刻が違う現場
-const NOPPL=["コンフォートスタジオ","Nanaman"]; // 人数を表示しない現場
+const FAC_M=DATA.fac||[];const FBY={};FAC_M.forEach(r=>FBY[r.name]=r);
+const NOPPL=[...new Set(FAC_M.filter(r=>!r.ppl).map(r=>r.site))]; // 人数を表示しない現場
+const FSITES=(()=>{const m={};FAC_M.filter(r=>r.use).forEach(r=>{if(!m[r.site]||r.chip<m[r.site].chip)m[r.site]={chip:r.chip,label:r.label}});
+  const a=Object.keys(m).sort((x,y)=>m[x].chip-m[y].chip);
+  const e=(s)=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  document.getElementById("f-all").insertAdjacentHTML("afterend",a.map(s=>'<button class="chip" data-f="'+e(s)+'" aria-pressed="false">'+e(m[s].label)+'</button>').join(""));
+  return a})(); // 人数を表示しない現場
 const KIND={focus:"重点清掃",meeting:"商談",viewing:"内覧",other:"その他の作業",out:"アウト清掃",outin:"アウトイン清掃",pre:"事前清掃",pool:"３泊プール清掃",mid:"中間清掃",plant:"プラント1.2清掃",towel:"タオル交換・プール確認"};
 const TASK=["plant","towel"];
 // 手動で追加した予定（ページ自身に保存される）
@@ -428,9 +426,16 @@ const items=DATA.rows.map(r=>{const v=r.v;
   return it});
 const RANK={outin:0,out:1,focus:1.5,pre:2,mid:3,pool:4,plant:5,towel:5,other:5,meeting:6,viewing:6};
 const tmin=(t)=>/^\d/.test(t)?+t.slice(0,2)*60+ +t.slice(3,5):9999;
+// 施設マスタ（シート）：開始時刻・並び順・使うか。時間指定・手動・時間未定の作業は元のまま
+items.forEach(it=>{const f=FBY[it.f.name];if(!f)return;
+  if(!f.use)it.hide=true;
+  if(!it.manual&&!it.fixed&&!TASK.includes(it.kind)&&/^\d/.test(it.start||""))it.start=(it.kind==="pre"&&f.prestart)||f.start||it.start});
+const ORD=(it)=>FBY[it.f.name]?FBY[it.f.name].order:500;
+items.sort((a,b)=>a.date-b.date||RANK[dk(a)]-RANK[dk(b)]||tmin(a.start)-tmin(b.start)||ORD(a)-ORD(b));
 
 let filter="all",staffF="";
 try{const s=localStorage.getItem("sumika-filter");if(s)filter=s}catch(e){}
+if(filter!=="all"&&!FSITES.includes(filter))filter="all";
 
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
