@@ -767,28 +767,34 @@ fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWN
 }).catch(()=>{document.getElementById("days").innerHTML='<p class="notice">予定を読み込めませんでした。しばらくしてから開き直してください。</p>'});
 
 // ===== 編集する人のGoogleログイン（右上）。ログインできた人にだけ担当えらびを出す =====
-let ID_TOKEN=null,EDIT_PENDING=null;
+// 一度Googleでログインできたら、アプリの「ログイン中の印」をこの端末に覚えておき、次からはそれで入る（60日。ジン 12/5「一度ログインするだけで」）
+let ID_TOKEN=null,SESSION=null,EDIT_PENDING=null;
+try{SESSION=localStorage.getItem("sumika-sess")}catch(e){}
 const POST_URL="https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec";
 const LGMSG={not_editor:"このアカウントは編集できる人に登録されていません",bad_token:"ログインを確かめられませんでした。もう一度ログインしてください",
   expired:"ログインの期限が切れました。右上からもう一度ログインしてください",no_token:"右上からログインしてください",not_verified:"このアカウントは確認が済んでいません",
   busy:"ほかの保存と重なりました。もう一度保存してください"};
 function lgMsg(h){document.getElementById("lg-msg").innerHTML=h}
-function lgOff(t){ID_TOKEN=null;document.getElementById("lg-btn").hidden=false;if(window.APPEDIT)APPEDIT(false);lgMsg(t||"")}
+function setSess(s){SESSION=s;try{if(s)localStorage.setItem("sumika-sess",s);else localStorage.removeItem("sumika-sess")}catch(e){}}
+function lgOff(t){ID_TOKEN=null;setSess(null);document.getElementById("lg-btn").hidden=false;if(window.APPEDIT)APPEDIT(false);lgMsg(t||"")}
 window.LGERR=(e)=>{if(e==="expired"||e==="bad_token"||e==="no_token"||e==="not_editor")lgOff();return LGMSG[e]||("保存できませんでした（"+e+"）")};
-window.APIPOST=(o)=>fetch(POST_URL,{method:"POST",body:JSON.stringify(Object.assign({idToken:ID_TOKEN},o))}).then(r=>r.json());
-function onLogin(res){ID_TOKEN=res.credential;lgMsg("確認中…");
+window.APIPOST=(o)=>fetch(POST_URL,{method:"POST",body:JSON.stringify(Object.assign(SESSION?{session:SESSION}:{idToken:ID_TOKEN},o))}).then(r=>r.json());
+function whoami(){lgMsg("…");
   APIPOST({action:"whoami"}).then(d=>{
-    if(!d.ok){lgOff(LGMSG[d.error]||("ログインできませんでした（"+d.error+"）"));try{localStorage.removeItem("sumika-lg")}catch(e){}return}
-    try{localStorage.setItem("sumika-lg","1")}catch(e){}
+    if(!d.ok){lgOff(d.error==="expired"?"":(LGMSG[d.error]||("ログインできませんでした（"+d.error+"）")));return}
+    if(d.session)setSess(d.session);ID_TOKEN=null;
     document.getElementById("lg-btn").hidden=true;
-    lgMsg("<b>"+d.name+"</b>");document.getElementById("lg-msg").title=d.name+"さんでログイン中";
+    lgMsg('<b role="button" tabindex="0" id="lg-name">'+d.name+'</b>');
+    const nm=document.getElementById("lg-name");nm.title=d.name+"さんでログイン中（押すとログアウト）";
+    nm.onclick=()=>{if(!nm.dataset.armed){nm.dataset.armed=1;nm.textContent="ログアウト？";setTimeout(()=>{if(nm.isConnected){delete nm.dataset.armed;nm.textContent=d.name}},4000);return}
+      const s=SESSION;lgOff("");if(s)fetch(POST_URL,{method:"POST",body:JSON.stringify({action:"logout",session:s})}).catch(()=>{})};
     window.TRIAL=d.master==="今のカレンダー";
     if(window.APPEDIT)APPEDIT(true,d.avail);else EDIT_PENDING=d.avail;
-  }).catch(()=>lgOff("通信できませんでした。もう一度ログインしてください"))}
+  }).catch(()=>{lgMsg("");if(!SESSION)document.getElementById("lg-btn").hidden=false})}
+function onLogin(res){ID_TOKEN=res.credential;setSess(null);whoami()}
+if(SESSION){document.getElementById("lg-btn").hidden=true;whoami()}  // 覚えている印があれば、Googleを通さずに入る
 (function initLogin(n){if(!(window.google&&google.accounts&&google.accounts.id)){if(n<50)setTimeout(()=>initLogin(n+1),200);return}
-  let again=false;try{again=localStorage.getItem("sumika-lg")==="1"}catch(e){}
-  google.accounts.id.initialize({client_id:"300192131568-vribftjjn3rsshu5t4gbahs0ir9v9hr2.apps.googleusercontent.com",callback:onLogin,ux_mode:"popup",auto_select:again});
-  google.accounts.id.renderButton(document.getElementById("lg-btn"),{type:"icon",theme:"outline",size:"medium",shape:"circle",locale:"ja"});
-  if(again)google.accounts.id.prompt()})(0);  // 前にログインした端末では自動でログインし直す
+  google.accounts.id.initialize({client_id:"300192131568-vribftjjn3rsshu5t4gbahs0ir9v9hr2.apps.googleusercontent.com",callback:onLogin,ux_mode:"popup"});
+  google.accounts.id.renderButton(document.getElementById("lg-btn"),{type:"icon",theme:"outline",size:"medium",shape:"circle",locale:"ja"})})(0);
 </script>
 </body></html>
