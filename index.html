@@ -1,5 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}</style>
+<style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}.login{margin-top:14px;padding-top:12px;border-top:1px solid #e8e6dc;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.login .lg-msg{font-size:12px;color:#5e5d59}</style>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <title>澄家 清掃カレンダー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -280,6 +281,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
     <span id="src">2026/12/5朝時点の予約表・TimeTree・清掃依頼データ・Cy MOTOBUの予約連絡から作成</span>
     <span>「中間清掃確認中」の予定は、確定したら追加します。</span>
   </div>
+  <div class="login" id="login"><span class="lg-msg" id="lg-msg">担当を変更する人はログイン</span><div id="lg-btn"></div></div>
 </main>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -734,5 +736,18 @@ fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWN
   if(d.info&&d.info.src)document.getElementById("src").textContent=d.info.src;
   APP(d);
 }).catch(()=>{document.getElementById("days").innerHTML='<p class="notice">予定を読み込めませんでした。しばらくしてから開き直してください。</p>'});
+
+// ===== 編集する人のGoogleログイン（いまは「だれか」を確かめるだけ） =====
+let ID_TOKEN=null,EDITOR=null;
+const LGMSG={not_editor:"このアカウントは編集できる人に登録されていません",bad_token:"ログインを確かめられませんでした",expired:"ログインの期限が切れました。もう一度ログインしてください",not_verified:"このアカウントは確認が済んでいません"};
+function lgMsg(t){document.getElementById("lg-msg").textContent=t}
+function onLogin(res){ID_TOKEN=res.credential;lgMsg("確認中…");
+  fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec",{method:"POST",body:JSON.stringify({action:"whoami",idToken:ID_TOKEN})}).then(r=>r.json()).then(d=>{
+    if(d.ok){EDITOR=d.name;lgMsg(d.name+"さんでログイン中（担当の変更は準備中）");document.getElementById("lg-btn").hidden=true}
+    else{ID_TOKEN=null;lgMsg(LGMSG[d.error]||("ログインできませんでした（"+d.error+"）"))}
+  }).catch(()=>{ID_TOKEN=null;lgMsg("通信できませんでした。しばらくしてからもう一度")})}
+(function initLogin(n){if(!(window.google&&google.accounts&&google.accounts.id)){if(n<50)setTimeout(()=>initLogin(n+1),200);return}
+  google.accounts.id.initialize({client_id:"300192131568-vribftjjn3rsshu5t4gbahs0ir9v9hr2.apps.googleusercontent.com",callback:onLogin,ux_mode:"popup"});
+  google.accounts.id.renderButton(document.getElementById("lg-btn"),{theme:"outline",size:"medium",text:"signin_with",locale:"ja"})})(0);
 </script>
 </body></html>
