@@ -335,10 +335,10 @@ const FSITES=(()=>{const m={};FAC_M.filter(r=>r.use).forEach(r=>{if(!m[r.site]||
 const KIND={focus:"重点清掃",meeting:"商談",viewing:"内覧",other:"その他の作業",out:"アウト清掃",outin:"アウトイン清掃",pre:"事前清掃",pool:"３泊プール清掃",mid:"中間清掃",plant:"プラント1.2清掃",towel:"タオル交換・プール確認"};
 const TASK=["plant","towel"];
 // 手動で追加した予定（ページ自身に保存される）
-const MANUAL=[];
+const MANUAL=DATA.manual||[];
 // 担当スタッフ（カードごと。ページ自身に保存される）
 // 確定済みの予定の変更（種類の変更・削除）。キーは元のカードのキー
-const EDITS={};
+const EDITS=DATA.edits||{};
 const ASSIGN=(()=>{const a={};DATA.rows.forEach(r=>{if(r.who.length)a[r.id]=r.who});return a})();
 // 希望シフト（澄家_シフト管理「希望シフト入力」より。月→名前→日ごとの〇△✕、-は未回答）。編集できる人にだけ表示
 const STAFF=DATA.info.staff||[];
@@ -387,7 +387,7 @@ const d=(md)=>{const [m,dd]=md.split("-").map(Number);return new Date(Y,m-1,dd)}
 const add=(dt,n)=>new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+n);
 const key=(dt)=>dt.getMonth()+1+"/"+dt.getDate();
 const same=(a,b)=>a.getTime()===b.getTime();
-const MONTHS=[...new Set([9,10,11,12,13].concat(DATA.rows.map(r=>r.v).map(m=>(+m.date.slice(0,4)-Y)*12+(+m.date.slice(5,7))).filter(m=>m>=1)))].filter(m=>m<=LASTM).sort((a,b)=>a-b);
+const MONTHS=[...new Set([9,10,11,12,13].concat(DATA.rows.map(r=>r.v).concat(MANUAL).map(m=>(+m.date.slice(0,4)-Y)*12+(+m.date.slice(5,7))).filter(m=>m>=1)))].filter(m=>m<=LASTM).sort((a,b)=>a-b);
 const HOLI=["2026-11-03","2026-11-23","2027-01-01","2027-01-11"]; // 祝日（HH.Yの平日アウトイン判定用。年末年始の扱いは未確認）
 const inOct=(dt)=>MONTHS.includes(mi(dt));
 const isLoaded=(site,m)=>m<=LASTM&&!!(LOADED[site]&&LOADED[site].includes(m));
@@ -420,10 +420,13 @@ const isoD=(dt)=>dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-
 // ===== 予定はシート（澄家アプリ）から =====
 const PD=(s)=>{if(!s)return null;const [yy,mm,dd]=s.split("-").map(Number);return new Date(yy,mm-1,dd)};
 const PS=(s)=>s?Object.assign({},s,{in:PD(s.in),out:PD(s.out)}):null;
-const items=DATA.rows.map(r=>{const v=r.v;
+// 手動予定と「予定の変更」（種類の変更・削除）はシートのタブが元（アプリで直せる）
+const items=DATA.rows.filter(r=>!r.v.manual).map(r=>{const v=r.v;
   const it=Object.assign({},v,{date:PD(v.date),stay:PS(v.stay),next:PS(v.next),prevOut:PD(v.prevOut)});
+  const e=EDITS[r.id];it.fk=(e&&e.kind)||"";it.del=!!(e&&(e.del||e.hide));it.hide=!!(e&&e.hide);
   ["fixed","fk","by","memo","manual","pj","hide","del","next","prevOut"].forEach(k=>{if(!it[k])delete it[k]});
   return it});
+MANUAL.forEach(m=>{items.push({f:{site:m.site,name:m.fac+(m.room?"　"+m.room:"")},kind:m.kind,date:PD(m.date),stay:null,manual:m,start:m.start||"時間未定"})});
 const RANK={outin:0,out:1,focus:1.5,pre:2,mid:3,pool:4,plant:5,towel:5,other:5,meeting:6,viewing:6};
 const tmin=(t)=>/^\d/.test(t)?+t.slice(0,2)*60+ +t.slice(3,5):9999;
 // 施設マスタ（シート）：開始時刻・並び順・使うか。時間指定・手動・時間未定の作業は元のまま
@@ -589,7 +592,7 @@ function renderStaff(it){
 // 確定した予定の変更（編集できる人だけ）：清掃の種類を変える・予定を消す・元に戻す
 const EDITKINDS=["outin","out","pre","pool","mid","focus","other"];
 function renderEdit(it){
-  return;
+  if(!canWrite||it.manual)return;
   const k0=iso(it.date)+"|"+it.f.name+"|"+it.kind,e=EDITS[k0]||{},cur=dk(it);
   const base=it.kind==="out"&&it.next&&same(it.next.in,it.date)?"outin":it.kind;
   let h='<div class="asg"><h3>予定の変更</h3>';
@@ -598,7 +601,7 @@ function renderEdit(it){
     '<div class="btns">'+(e.kind?'<button type="button" class="btn" id="ed-undo">元の種類に戻す</button>':'')+'<button type="button" class="btn danger" id="ed-del">この予定を削除</button></div>'}
   h+='<p class="msg" id="ed-msg" hidden></p></div>';
   $("sh-staff").insertAdjacentHTML("beforeend",h);
-  const put=async(b,v)=>{const next=Object.assign({},EDITS);if(v)next[k0]=v;else delete next[k0];b.disabled=true;await save(MANUAL,$("ed-msg"),ASSIGN,next);b.disabled=false};
+  const put=async(b,v)=>{b.disabled=true;await saveEdit(k0,v,$("ed-msg"));b.disabled=false};
   const sv=$("ed-save");if(sv)sv.onclick=(ev)=>{const v=$("ed-kind").value;if(v===cur)return;const n=Object.assign({},e);if(v===base)delete n.kind;else n.kind=v;put(ev.currentTarget,Object.keys(n).length?n:null)};
   const dl=$("ed-del");if(dl)dl.onclick=(ev)=>{const b=ev.currentTarget;if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="本当に削除する";return}put(b,Object.assign({},e,{del:1}))};
   const un=$("ed-undo");if(un)un.onclick=(ev)=>{const n=Object.assign({},e);if(it.del)delete n.del;else delete n.kind;put(ev.currentTarget,Object.keys(n).length?n:null)};
@@ -637,8 +640,21 @@ async function saveAssign(it,picked,msg){const show=(t)=>{msg.textContent=t;msg.
   if(d.ok)return after("保存しました（"+(d.who.length?d.who.join("・"):"担当なし")+"）"+(window.TRIAL?"。試し中のため、次の自動更新で今のカレンダーの担当に戻ります":""));
   if(d.error==="conflict")return after("ほかの人が先に変更していました。今の担当を確かめて、もう一度選んでください。");
   show(window.LGERR(d.error))}
-window.APPEDIT=(on,avail)=>{canWrite=on;if(avail)Object.assign(AVAIL,avail);render()};
-const SITEOPTS=FAC.map((f,i)=>({v:"f"+i,site:f.site,fac:f.name,label:f.site+"｜"+f.name}));
+// ===== 手動予定・予定の変更の保存（シートの「手動予定」「予定の変更」タブへ）。保存できたら同じ月・位置で読み込み直す =====
+function reloadKeep(){try{localStorage.setItem("sumika-restore",JSON.stringify({t:Date.now(),m:month,y:locked()?lockY:window.scrollY,f:filter,s:staffF}))}catch(e){}location.reload()}
+async function saveJson(o,msg,after){const show=(t)=>{if(msg){msg.textContent=t;msg.hidden=false}};show("保存しています…");
+  let d;try{d=await window.APIPOST(o)}catch(e){show("通信できませんでした。もう一度保存してください。");return false}
+  if(d.ok){if(after)await after();show("保存しました。画面を読み込み直します…");reloadKeep();return true}
+  if(d.error==="conflict"){show("ほかの人が先に変更していました。画面を読み込み直すので、確かめてからもう一度どうぞ。");setTimeout(reloadKeep,2500);return false}
+  show(d.error==="bad_date"?"日付を選んでください。":window.LGERR(d.error));return false}
+async function saveManual(id,m,msg){const prev=MANUAL.find(x=>x.id===id)||null;
+  const ok=await saveJson({action:"manual",id:id,m:m,prev:prev},msg,async()=>{
+    // 消した手動予定に担当が付いていたら、担当も外す
+    const k="m:"+id;if(!m&&ASSIGN[k]&&ASSIGN[k].length){try{await window.APIPOST({action:"assign",id:k,who:[],prev:ASSIGN[k]})}catch(e){}}});
+  if(!ok){const b=$("m-save");if(b)b.disabled=false}}
+async function saveEdit(k0,v,msg){await saveJson({action:"edit",key:k0,e:v,prev:EDITS[k0]||null},msg)}
+window.APPEDIT=(on,avail)=>{canWrite=on;$("fab").hidden=!on;if(avail)Object.assign(AVAIL,avail);render()};
+const SITEOPTS=FAC_M.filter(r=>r.use).map((f,i)=>({v:"f"+i,site:f.site,fac:f.name,label:f.site+"｜"+f.name}));
 $("m-site").innerHTML=SITEOPTS.map(o=>'<option value="'+o.v+'">'+esc(o.label)+'</option>').join("")+'<option value="etc">その他（商談・内覧など）</option><option value="new">＋ 新しい現場（スポット）</option>';
 function siteUI(){const v=$("m-site").value;$("m-newsite-wrap").hidden=!(v==="new"||v==="etc");
   $("m-newsite-lb").innerHTML=v==="etc"?'相手・場所など（任意）':'新しい現場名 <span class="req">必須</span>';
@@ -650,13 +666,12 @@ function openManual(it){
   $("sh-kind").innerHTML=kindPill(m.kind)+'<div class="sup" style="margin-top:10px">'+(m.spot?'<span class="tag spot">スポット</span>':'<span class="tag man">手動追加</span>')+'</div>';
   const row=(k,v)=>v?'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>':'';
   $("sh-tl").innerHTML='<dl class="mrow">'+row("日付",key(it.date))+row("開始",m.start||"時間未定")+row("部屋・棟",m.room)+row("泊数",m.nights?m.nights+"泊":"")+row("人数",m.people)+row("メモ",m.memo)+'</dl>'+
-    (false?'<div class="btns"><button class="btn danger" id="m-del">削除</button><button class="btn primary" id="m-edit">変更</button></div><p class="msg" id="d-msg" hidden></p>':'');
-  if(false){
+    (canWrite?'<div class="btns"><button class="btn danger" id="m-del">削除</button><button class="btn primary" id="m-edit">変更</button></div><p class="msg" id="d-msg" hidden></p>':'');
+  if(canWrite){
     $("m-edit").onclick=()=>{closeSheet();openForm(m)};
     $("m-del").onclick=async(e)=>{const b=e.currentTarget;
       if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="本当に削除する";return}
-      const next=Object.assign({},ASSIGN);delete next["m:"+m.id];
-      b.disabled=true;await save(MANUAL.filter(x=>x.id!==m.id),$("d-msg"),next);b.disabled=false};
+      b.disabled=true;await saveManual(m.id,null,$("d-msg"));b.disabled=false};
   }
   renderStaff(it);
   lock();$("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;$("sh-close").focus({preventScroll:true});
@@ -685,7 +700,7 @@ $("mform").addEventListener("submit",async(e)=>{e.preventDefault();const msg=$("
     site:o?o.site:etc?"その他":ns,fac:o?o.fac:etc?(ns||"その他"):ns,spot:!o&&!etc,etc,room:$("m-room").value.trim(),kind:$("m-kind").value,start:$("m-start").value,
     nights:+$("m-nights").value||0,people:$("m-people").value.trim(),memo:$("m-memo").value.trim()};
   $("m-save").disabled=true;
-  await save(editingId?MANUAL.map(x=>x.id===editingId?m:x):MANUAL.concat([m]),msg);
+  await saveManual(m.id,m,msg);
 });
 // ページ自身を新しい版として保存する（全員の画面に反映される）
 const SKEL='<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>';
