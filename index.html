@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}.login{margin-top:14px;padding-top:12px;border-top:1px solid #e8e6dc;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.login .lg-msg{font-size:12px;color:#5e5d59}</style>
+<style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}.brand .lg{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0}.lg-msg{font-size:11px;color:var(--muted);text-align:right;line-height:1.35}.lg-msg b{color:var(--ink)}</style>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <title>澄家 清掃カレンダー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -239,6 +239,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
       <h1>清掃カレンダー</h1>
       <p>澄家　担当現場の清掃予定</p>
     </div>
+    <div class="lg" id="login"><div id="lg-btn"></div><span class="lg-msg" id="lg-msg"></span></div>
   </div>
 </div>
 <header class="top">
@@ -281,7 +282,6 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
     <span id="src">2026/12/5朝時点の予約表・TimeTree・清掃依頼データ・Cy MOTOBUの予約連絡から作成</span>
     <span>「中間清掃確認中」の予定は、確定したら追加します。</span>
   </div>
-  <div class="login" id="login"><span class="lg-msg" id="lg-msg">担当を変更する人はログイン</span><div id="lg-btn"></div></div>
 </main>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -579,13 +579,12 @@ function renderStaff(it){
   box.querySelectorAll(".pk").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));
     const m=$("asg-msg");if(on&&wish(b.dataset.n,it.date)==="ng"){m.textContent="⚠ "+b.dataset.n+"さんはこの日「✕」と回答しています。";m.hidden=false}else m.hidden=true});
   $("asg-save").onclick=async(e)=>{const picked=[...box.querySelectorAll('.pk[aria-pressed="true"]')].map(b=>b.dataset.n);
-    const next=Object.assign({},ASSIGN),k=ckey(it);if(picked.length)next[k]=picked;else delete next[k];
-    const b=e.currentTarget;b.disabled=true;await save(MANUAL,$("asg-msg"),next);b.disabled=false};
+    const b=e.currentTarget;b.disabled=true;await saveAssign(it,picked,$("asg-msg"));b.disabled=false};
 }
 // 確定した予定の変更（編集できる人だけ）：清掃の種類を変える・予定を消す・元に戻す
 const EDITKINDS=["outin","out","pre","pool","mid","focus","other"];
 function renderEdit(it){
-  if(!canWrite||it.manual)return;
+  return;
   const k0=iso(it.date)+"|"+it.f.name+"|"+it.kind,e=EDITS[k0]||{},cur=dk(it);
   const base=it.kind==="out"&&it.next&&same(it.next.in,it.date)?"outin":it.kind;
   let h='<div class="asg"><h3>予定の変更</h3>';
@@ -625,6 +624,15 @@ $("next").addEventListener("click",()=>{if(month<MONTHS[MONTHS.length-1]){month+
 document.querySelectorAll(".legend [data-ic]").forEach(e=>e.insertAdjacentHTML("afterbegin",KI[e.dataset.ic]));
 // ===== 手動追加（編集できる人だけ「＋」が出る） =====
 let canWrite=false,art=null,editingId=null;
+// ===== 担当の保存（シートの「担当」タブへ。だれかが先に変えていたら保存しない） =====
+async function saveAssign(it,picked,msg){const show=(t)=>{msg.textContent=t;msg.hidden=false};
+  const k=ckey(it),prev=staffOf(it);show("保存しています…");
+  let d;try{d=await window.APIPOST({action:"assign",id:k,who:picked,prev:prev})}catch(e){show("通信できませんでした。もう一度「担当を保存」を押してください。");return}
+  const after=(t)=>{if(d.who&&d.who.length)ASSIGN[k]=d.who;else delete ASSIGN[k];render();renderStaff(it);const m=$("asg-msg");m.textContent=t;m.hidden=false};
+  if(d.ok)return after("保存しました（"+(d.who.length?d.who.join("・"):"担当なし")+"）");
+  if(d.error==="conflict")return after("ほかの人が先に変更していました。今の担当を確かめて、もう一度選んでください。");
+  show(window.LGERR(d.error))}
+window.APPEDIT=(on,avail)=>{canWrite=on;if(avail)Object.assign(AVAIL,avail);render()};
 const SITEOPTS=FAC.map((f,i)=>({v:"f"+i,site:f.site,fac:f.name,label:f.site+"｜"+f.name}));
 $("m-site").innerHTML=SITEOPTS.map(o=>'<option value="'+o.v+'">'+esc(o.label)+'</option>').join("")+'<option value="etc">その他（商談・内覧など）</option><option value="new">＋ 新しい現場（スポット）</option>';
 function siteUI(){const v=$("m-site").value;$("m-newsite-wrap").hidden=!(v==="new"||v==="etc");
@@ -637,8 +645,8 @@ function openManual(it){
   $("sh-kind").innerHTML=kindPill(m.kind)+'<div class="sup" style="margin-top:10px">'+(m.spot?'<span class="tag spot">スポット</span>':'<span class="tag man">手動追加</span>')+'</div>';
   const row=(k,v)=>v?'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>':'';
   $("sh-tl").innerHTML='<dl class="mrow">'+row("日付",key(it.date))+row("開始",m.start||"時間未定")+row("部屋・棟",m.room)+row("泊数",m.nights?m.nights+"泊":"")+row("人数",m.people)+row("メモ",m.memo)+'</dl>'+
-    (canWrite?'<div class="btns"><button class="btn danger" id="m-del">削除</button><button class="btn primary" id="m-edit">変更</button></div><p class="msg" id="d-msg" hidden></p>':'');
-  if(canWrite){
+    (false?'<div class="btns"><button class="btn danger" id="m-del">削除</button><button class="btn primary" id="m-edit">変更</button></div><p class="msg" id="d-msg" hidden></p>':'');
+  if(false){
     $("m-edit").onclick=()=>{closeSheet();openForm(m)};
     $("m-del").onclick=async(e)=>{const b=e.currentTarget;
       if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="本当に削除する";return}
@@ -735,19 +743,31 @@ document.getElementById("days").innerHTML='<p class="notice">読み込み中…<
 fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec?api=data").then(r=>r.json()).then(d=>{
   if(d.info&&d.info.src)document.getElementById("src").textContent=d.info.src;
   APP(d);
+  if(EDIT_PENDING)APPEDIT(true,EDIT_PENDING);
 }).catch(()=>{document.getElementById("days").innerHTML='<p class="notice">予定を読み込めませんでした。しばらくしてから開き直してください。</p>'});
 
-// ===== 編集する人のGoogleログイン（いまは「だれか」を確かめるだけ） =====
-let ID_TOKEN=null,EDITOR=null;
-const LGMSG={not_editor:"このアカウントは編集できる人に登録されていません",bad_token:"ログインを確かめられませんでした",expired:"ログインの期限が切れました。もう一度ログインしてください",not_verified:"このアカウントは確認が済んでいません"};
-function lgMsg(t){document.getElementById("lg-msg").textContent=t}
+// ===== 編集する人のGoogleログイン（右上）。ログインできた人にだけ担当えらびを出す =====
+let ID_TOKEN=null,EDIT_PENDING=null;
+const POST_URL="https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec";
+const LGMSG={not_editor:"このアカウントは編集できる人に登録されていません",bad_token:"ログインを確かめられませんでした。もう一度ログインしてください",
+  expired:"ログインの期限が切れました。右上からもう一度ログインしてください",no_token:"右上からログインしてください",not_verified:"このアカウントは確認が済んでいません",
+  busy:"ほかの保存と重なりました。もう一度保存してください"};
+function lgMsg(h){document.getElementById("lg-msg").innerHTML=h}
+function lgOff(t){ID_TOKEN=null;document.getElementById("lg-btn").hidden=false;if(window.APPEDIT)APPEDIT(false);lgMsg(t||"")}
+window.LGERR=(e)=>{if(e==="expired"||e==="bad_token"||e==="no_token"||e==="not_editor")lgOff();return LGMSG[e]||("保存できませんでした（"+e+"）")};
+window.APIPOST=(o)=>fetch(POST_URL,{method:"POST",body:JSON.stringify(Object.assign({idToken:ID_TOKEN},o))}).then(r=>r.json());
 function onLogin(res){ID_TOKEN=res.credential;lgMsg("確認中…");
-  fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec",{method:"POST",body:JSON.stringify({action:"whoami",idToken:ID_TOKEN})}).then(r=>r.json()).then(d=>{
-    if(d.ok){EDITOR=d.name;lgMsg(d.name+"さんでログイン中（担当の変更は準備中）");document.getElementById("lg-btn").hidden=true}
-    else{ID_TOKEN=null;lgMsg(LGMSG[d.error]||("ログインできませんでした（"+d.error+"）"))}
-  }).catch(()=>{ID_TOKEN=null;lgMsg("通信できませんでした。しばらくしてからもう一度")})}
+  APIPOST({action:"whoami"}).then(d=>{
+    if(!d.ok){lgOff(LGMSG[d.error]||("ログインできませんでした（"+d.error+"）"));try{localStorage.removeItem("sumika-lg")}catch(e){}return}
+    try{localStorage.setItem("sumika-lg","1")}catch(e){}
+    document.getElementById("lg-btn").hidden=true;
+    lgMsg("<b>"+d.name+"</b>さん ログイン中"+(d.master==="今のカレンダー"?"<br>試し中：変更は次の自動更新で元に戻ります":""));
+    if(window.APPEDIT)APPEDIT(true,d.avail);else EDIT_PENDING=d.avail;
+  }).catch(()=>lgOff("通信できませんでした。もう一度ログインしてください"))}
 (function initLogin(n){if(!(window.google&&google.accounts&&google.accounts.id)){if(n<50)setTimeout(()=>initLogin(n+1),200);return}
-  google.accounts.id.initialize({client_id:"300192131568-vribftjjn3rsshu5t4gbahs0ir9v9hr2.apps.googleusercontent.com",callback:onLogin,ux_mode:"popup"});
-  google.accounts.id.renderButton(document.getElementById("lg-btn"),{theme:"outline",size:"medium",text:"signin_with",locale:"ja"})})(0);
+  let again=false;try{again=localStorage.getItem("sumika-lg")==="1"}catch(e){}
+  google.accounts.id.initialize({client_id:"300192131568-vribftjjn3rsshu5t4gbahs0ir9v9hr2.apps.googleusercontent.com",callback:onLogin,ux_mode:"popup",auto_select:again});
+  google.accounts.id.renderButton(document.getElementById("lg-btn"),{theme:"outline",size:"small",text:"signin",locale:"ja"});
+  if(again)google.accounts.id.prompt()})(0);  // 前にログインした端末では自動でログインし直す
 </script>
 </body></html>
