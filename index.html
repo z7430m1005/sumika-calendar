@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}</style>
+<style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}</style>
 <title>澄家 清掃カレンダー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -724,7 +724,9 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(RS)toS
 // 予定の多い日だけ、見出しの丸アイコンを小さくして1行に収める（24px→最小14px、それでも入らなければ折り返す）
 function FIT(){document.querySelectorAll(".day-head").forEach(h=>{const m=h.querySelector(".minis"),meta=h.querySelector(".day-meta");if(!m)return;
   m.classList.remove("fit","wrap");m.style.removeProperty("--ms");
-  for(let s=22;meta.scrollWidth>meta.clientWidth+0.5;s-=2){if(s<14){m.classList.add("wrap");break}m.classList.add("fit");m.style.setProperty("--ms",s+"px")}})}
+  // 入りきらない＝右にはみ出す、または（右寄せなので）左の日付の側へはみ出す
+  const over=()=>meta.scrollWidth>meta.clientWidth+0.5||m.firstElementChild.getBoundingClientRect().left<m.getBoundingClientRect().left-0.5;
+  for(let s=22;over();s-=2){if(s<14){m.classList.add("wrap");break}m.classList.add("fit");m.style.setProperty("--ms",s+"px")}})}
 new MutationObserver(FIT).observe(document.getElementById("days"),{childList:true});
 addEventListener("resize",FIT);
 document.getElementById("days").innerHTML='<p class="notice">読み込み中…</p>';
