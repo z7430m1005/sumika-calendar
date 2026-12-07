@@ -663,7 +663,7 @@ async function saveManual(id,m,msg){const prev=MANUAL.find(x=>x.id===id)||null;
 async function saveEdit(k0,v,msg){await saveJson({action:"edit",key:k0,e:v,prev:EDITS[k0]||null},msg,null,
   c=>{c.edits=c.edits||{};if(v)c.edits[k0]=v;else delete c.edits[k0]})}
 window.APPEDIT=(on,avail)=>{canWrite=on;$("fab").hidden=!on;if(avail)Object.assign(AVAIL,avail);render()};
-// ===== 清掃開始・完了（ジン 12/5）：施設マスタで「開始・完了ボタン＝あり」の物件の、今日の予定だけ。スタッフはログインなしで押せる =====
+// ===== 清掃完了（ジン 12/5、12/7 完了だけに。開始はココホスで押す）：施設マスタで「開始・完了ボタン＝あり」の物件の、今日の予定だけ。スタッフはログインなしで押せる =====
 // 押した時刻はシートの「作業記録」タブへ。2回押し（押し間違い防止）。記録した時刻はカードにも出す
 const WORK=DATA.work||{};
 function workTag(it){if(it.manual)return"";const w=WORK[ckey(it)];if(!w||!(w.s||w.e))return"";
@@ -672,9 +672,9 @@ function renderWork(it){
   const f=FBY[it.f.name];if(it.manual||it.del||it.by||!f||!f.btn||!f.use)return;
   const k=ckey(it),w=WORK[k]||{},isT=same(it.date,TODAY);
   if(!isT&&!w.s&&!w.e)return;
-  const step=!w.s?"start":!w.e?"finish":"";
-  let h='<div class="asg wk"><h3>作業の記録</h3><p class="wk-times">開始 <b>'+esc(w.s||"—")+'</b>　完了 <b>'+esc(w.e||"—")+'</b></p>';
-  if(isT&&step)h+='<div class="btns"><button type="button" class="btn primary wk-btn" id="wk-go">'+(step==="start"?"清掃開始":"清掃完了")+'</button></div>';
+  const step=w.e?"":"finish";
+  let h='<div class="asg wk"><h3>作業の記録</h3><p class="wk-times">'+(w.s?'開始 <b>'+esc(w.s)+'</b>　':'')+'完了 <b>'+esc(w.e||"—")+'</b></p>';
+  if(isT&&step)h+='<div class="btns"><button type="button" class="btn primary wk-btn" id="wk-go">清掃完了</button></div>';
   h+='<p class="msg" id="wk-msg" hidden></p></div>';
   $("sh-staff").insertAdjacentHTML("afterbegin",h);
   const b=$("wk-go");if(!b)return;const label=b.textContent;
@@ -685,7 +685,7 @@ function renderWork(it){
     let d;try{d=await window.APIPOST({action:"work",id:k,step:step})}catch(e){return reset("通信できませんでした。もう一度押してください。")}
     if(d.ok){WORK[k]=d.work;window.CACHEPATCH(c=>{c.work=c.work||{};c.work[k]=d.work});render();openSheet(it);
       const m2=$("wk-msg");m2.textContent=d.already?"すでに記録されていました。":"記録しました。";m2.hidden=false;return}
-    reset(({not_today:"今日の予定だけ記録できます。",no_button:"この物件はボタンの対象外です。",not_started:"先に「清掃開始」を押してください。",busy:"混み合っています。少し待ってもう一度押してください。"})[d.error]||"記録できませんでした（"+d.error+"）")};
+    reset(({not_today:"今日の予定だけ記録できます。",no_button:"この物件はボタンの対象外です。",busy:"混み合っています。少し待ってもう一度押してください。"})[d.error]||"記録できませんでした（"+d.error+"）")};
 }
 const SITEOPTS=FAC_M.filter(r=>r.use).map((f,i)=>({v:"f"+i,site:f.site,fac:f.name,label:f.site+"｜"+f.name}));
 $("m-site").innerHTML=SITEOPTS.map(o=>'<option value="'+o.v+'">'+esc(o.label)+'</option>').join("")+'<option value="etc">その他（商談・内覧など）</option><option value="new">＋ 新しい現場（スポット）</option>';
