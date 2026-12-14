@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}.nav .lg{flex:none;display:flex;align-items:center;gap:4px;min-height:32px}.lg-msg{font-size:12px;color:var(--muted);white-space:nowrap}.lg-msg b{color:var(--accent);font-weight:900}</style>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<style>.tag.wrun{background:#fff1cc;color:#8a5a00}.tag.wdone{background:#dff3e4;color:#1d6b38}.asg.wk .wk-times{font-size:15px;margin:4px 0 10px}.asg.wk .wk-times b{font-size:18px}.btn.wk-btn{width:100%;font-size:17px;padding:14px}.btn.primary.wk-btn.armed{background:var(--outin);border-color:var(--outin);color:#fff}</style>
+<style>.tag.wrun{background:#fff1cc;color:#8a5a00}.tag.wdone{background:#dff3e4;color:#1d6b38}.asg.wk .wk-times{font-size:15px;margin:4px 0 10px}.asg.wk .wk-times b{font-size:18px}.btn.wk-btn{width:100%;font-size:17px;padding:14px}.btn.primary.wk-btn.armed{background:var(--outin);border-color:var(--outin);color:#fff}.wk-next{margin-top:14px}.btn.wk-nx{display:block;width:100%;text-align:left;margin:6px 0 0;padding:12px;font-size:15px}.btn.wk-nx.hot{border-color:var(--outin);border-width:2px}.wk-nx small{display:block;margin-top:3px;opacity:.75}</style>
 <title>澄家 清掃カレンダー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -668,6 +668,11 @@ window.APPEDIT=(on,avail)=>{canWrite=on;$("fab").hidden=!on;if(avail)Object.assi
 const WORK=DATA.work||{};
 function workTag(it){if(it.manual)return"";const w=WORK[ckey(it)];if(!w||!(w.s||w.e))return"";
   return w.e?'<span class="tag wdone">完了 '+esc(w.e)+'</span>':'<span class="tag wrun">開始 '+esc(w.s)+'</span>'}
+// 開始・完了を押したら、同じ担当の今日の残りを出す（忘れ防止、ジン 12/14）。インがあるものを先に、インの早い順
+function nextJobs(it){const me=staffOf(it);if(!me.length)return[];
+  const lim=(x)=>{const c=(FBY[x.f.name]||{}).ci||"";return dk(x)==="pre"||dk(x)==="outin"?"0"+(c||"15:00").padStart(5,"0"):"1"};
+  return items.filter(x=>{const f=FBY[x.f.name],w=WORK[ckey(x)]||{};return x!==it&&!x.manual&&!x.del&&!x.hide&&!x.by&&f&&f.btn&&f.use&&same(x.date,it.date)&&!w.e&&staffOf(x).some(n=>me.includes(n))})
+    .sort((a,b)=>lim(a)<lim(b)?-1:lim(a)>lim(b)?1:0)}
 function renderWork(it){
   const f=FBY[it.f.name];if(it.manual||it.del||it.by||!f||!f.btn||!f.use)return;
   const k=ckey(it),w=WORK[k]||{},isT=same(it.date,TODAY);
@@ -675,15 +680,20 @@ function renderWork(it){
   const step=w.e?"":w.s?"finish":"start";
   let h='<div class="asg wk"><h3>作業の記録</h3><p class="wk-times">開始 <b>'+esc(w.s||"—")+'</b>　完了 <b>'+esc(w.e||"—")+'</b></p>';
   if(isT&&step)h+='<div class="btns"><button type="button" class="btn primary wk-btn" id="wk-go">'+(step==="start"?"清掃開始":"清掃完了")+'</button></div>';
-  h+='<p class="msg" id="wk-msg" hidden></p></div>';
+  h+='<p class="msg" id="wk-msg" hidden></p>';
+  const nx=isT&&(w.s||w.e)?nextJobs(it):[];
+  if(nx.length)h+='<div class="wk-next"><h3>次の清掃（残り'+nx.length+'件）</h3>'+nx.map((x,i)=>{const c=(FBY[x.f.name]||{}).ci,d=dk(x),inn=d==="pre"||d==="outin",s=(WORK[ckey(x)]||{}).s;
+    return'<button type="button" class="btn wk-nx'+(inn?" hot":"")+'" data-n="'+i+'"><b>'+esc(x.f.name)+'</b>　'+esc(KIND[d]||"")+(inn?"（"+(c?esc(c):"今日")+"イン）":"")+(s?"　開始 "+esc(s):"")+'<small>担当：'+esc(staffOf(x).join("・"))+'</small></button>'}).join("")+'</div>';
+  h+='</div>';
   $("sh-staff").insertAdjacentHTML("afterbegin",h);
+  $("sh-staff").querySelectorAll(".wk-nx").forEach(e=>e.onclick=()=>openSheet(nx[+e.dataset.n]));
   const b=$("wk-go");if(!b)return;const label=b.textContent;
   const reset=(t)=>{const m=$("wk-msg");m.textContent=t;m.hidden=false;b.disabled=false;b.classList.remove("armed");b.textContent=label};
   b.onclick=async()=>{
     if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="もう一度押すと「"+label+"」を記録";return}
     b.disabled=true;const m=$("wk-msg");m.textContent="記録しています…";m.hidden=false;
     let d;try{d=await window.APIPOST({action:"work",id:k,step:step})}catch(e){return reset("通信できませんでした。もう一度押してください。")}
-    if(d.ok){WORK[k]=d.work;window.CACHEPATCH(c=>{c.work=c.work||{};c.work[k]=d.work});render();openSheet(it);
+    if(d.ok){Object.assign(WORK,d.day||{});WORK[k]=d.work;window.CACHEPATCH(c=>{c.work=Object.assign(c.work||{},d.day||{});c.work[k]=d.work});render();openSheet(it);
       const m2=$("wk-msg");m2.textContent=d.already?"すでに記録されていました。":"記録しました。";m2.hidden=false;return}
     reset(({not_today:"今日の予定だけ記録できます。",no_button:"この物件はボタンの対象外です。",busy:"混み合っています。少し待ってもう一度押してください。"})[d.error]||"記録できませんでした（"+d.error+"）")};
 }
