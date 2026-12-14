@@ -681,8 +681,9 @@ function flow(it){
   const past=(s,cap)=>row("bed",cap,s.nights?key(s.in)+"から"+guest(s):key(s.in)+" イン"+(guest(s)?"・"+guest(s):""),note(s));
   const ci=(FBY[it.f.name]||{}).ci;
   const next=(s)=>{const g=guest(s,1),w=same(s.in,it.date)?D(s.in)+(ci?" "+esc(ci):""):key(s.in);return row("next","次のお客様"+(g?"（"+w+"イン）":""),g||w+"イン",ages(s)+note(s),same(s.in,it.date))};
-  const s=it.stay,work=(x,time)=>row("clean","",'<time>'+D(it.date)+(time?" "+it.start:"")+'</time><span>'+x+'</span>',"",true);
-  if(it.kind==="out")return past(s,"前のお客様")+work(KIND[dk(it)],1)+(it.next?next(it.next):row("next","次のお客様","次の予約は未確認",""));
+  // 泊数0＝前のお客様のイン日が分からない（Nanaman。データには仮で清掃日が入っている）→ 前のお客様の行は出さない
+  const s=it.stay,work=(x,time,sub)=>row("clean","",'<time>'+D(it.date)+(time?" "+it.start:"")+'</time><span>'+x+'</span>',sub||"",true);
+  if(it.kind==="out")return(s.nights?past(s,"前のお客様")+work(KIND[dk(it)],1):work(KIND[dk(it)],1,note(s)))+(it.next?next(it.next):row("next","次のお客様","次の予約は未確認",""));
   if(it.kind==="pre")return(it.prevOut?row("out","前のお客様",key(it.prevOut)+" アウト",""):"")+work(KIND[dk(it)],1)+next(s);
   const n=Math.round((it.date-s.in)/864e5)+1,tk=TASK.includes(it.kind);
   return past(s,"滞在中のお客様（"+key(s.out)+"アウト）")+work(KIND[it.kind]+"（滞在"+n+"日目）"+(tk?"　時間未定":""),!tk);
