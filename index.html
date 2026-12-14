@@ -663,7 +663,7 @@ async function saveManual(id,m,msg){const prev=MANUAL.find(x=>x.id===id)||null;
 async function saveEdit(k0,v,msg){await saveJson({action:"edit",key:k0,e:v,prev:EDITS[k0]||null},msg,null,
   c=>{c.edits=c.edits||{};if(v)c.edits[k0]=v;else delete c.edits[k0]})}
 window.APPEDIT=(on,avail)=>{canWrite=on;$("fab").hidden=!on;if(avail)Object.assign(AVAIL,avail);render()};
-// ===== 清掃完了（ジン 12/5、12/7 完了だけに。開始はココホスで押す）：施設マスタで「開始・完了ボタン＝あり」の物件の、今日の予定だけ。スタッフはログインなしで押せる =====
+// ===== 清掃開始・完了（ジン 12/5、12/14 全物件で開始と完了の両方）：施設マスタで「開始・完了ボタン＝あり」の物件の、今日の予定だけ。スタッフはログインなしで押せる =====
 // 押した時刻はシートの「作業記録」タブへ。2回押し（押し間違い防止）。記録した時刻はカードにも出す
 const WORK=DATA.work||{};
 function workTag(it){if(it.manual)return"";const w=WORK[ckey(it)];if(!w||!(w.s||w.e))return"";
@@ -672,9 +672,9 @@ function renderWork(it){
   const f=FBY[it.f.name];if(it.manual||it.del||it.by||!f||!f.btn||!f.use)return;
   const k=ckey(it),w=WORK[k]||{},isT=same(it.date,TODAY);
   if(!isT&&!w.s&&!w.e)return;
-  const step=w.e?"":"finish";
-  let h='<div class="asg wk"><h3>作業の記録</h3><p class="wk-times">'+(w.s?'開始 <b>'+esc(w.s)+'</b>　':'')+'完了 <b>'+esc(w.e||"—")+'</b></p>';
-  if(isT&&step)h+='<div class="btns"><button type="button" class="btn primary wk-btn" id="wk-go">清掃完了</button></div>';
+  const step=w.e?"":w.s?"finish":"start";
+  let h='<div class="asg wk"><h3>作業の記録</h3><p class="wk-times">開始 <b>'+esc(w.s||"—")+'</b>　完了 <b>'+esc(w.e||"—")+'</b></p>';
+  if(isT&&step)h+='<div class="btns"><button type="button" class="btn primary wk-btn" id="wk-go">'+(step==="start"?"清掃開始":"清掃完了")+'</button></div>';
   h+='<p class="msg" id="wk-msg" hidden></p></div>';
   $("sh-staff").insertAdjacentHTML("afterbegin",h);
   const b=$("wk-go");if(!b)return;const label=b.textContent;
