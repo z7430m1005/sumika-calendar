@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}.nav .lg{flex:none;display:flex;align-items:center;gap:4px;min-height:32px}.lg-msg{font-size:12px;color:var(--muted);white-space:nowrap}.lg-msg b{color:var(--accent);font-weight:900}</style>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<style>.tag.wrun{background:#fff1cc;color:#8a5a00}.tag.wdone{background:#dff3e4;color:#1d6b38}.asg.wk .wk-times{font-size:15px;margin:4px 0 10px}.asg.wk .wk-times b{font-size:18px}.btn.wk-btn{width:100%;font-size:17px;padding:14px}.btn.primary.wk-btn.armed{background:var(--outin);border-color:var(--outin);color:#fff}.wk-next{margin-top:14px}.btn.wk-nx{display:block;width:100%;text-align:left;margin:6px 0 0;padding:12px;font-size:15px}.btn.wk-nx.hot{border-color:var(--outin);border-width:2px}.wk-nx small{display:block;margin-top:3px;opacity:.75}</style>
+<style>.tag.wrun{background:#fff1cc;color:#8a5a00}.tag.wdone{background:#dff3e4;color:#1d6b38}.wk{margin-top:14px;padding:12px;border-radius:12px;background:var(--today-bg)}.wk .wk-times{font-size:17px;font-weight:700;margin:0 0 10px}.wk .wk-times b{font-size:22px;font-weight:900}.btn.primary.wk-btn{display:block;width:100%;min-height:60px;font-size:21px;font-weight:900;padding:14px;border-radius:12px}.btn.primary.wk-btn.fin{background:var(--view);border-color:var(--view)}.btn.primary.wk-btn.armed{background:var(--outin);border-color:var(--outin);color:#fff;font-size:17px}.wk .msg{font-size:15px;font-weight:700;margin:8px 0 0}.wk .msg.ok{color:var(--view)}.sheet .tl .cap{font-size:14px;font-weight:700;color:var(--muted);padding-top:3px}.sheet .tl .cap+.t{padding-top:0}.sheet .tl .t{font-size:18px}.wk-next{margin-top:14px}.wk-next h3{margin:0 0 8px;font-size:17px;font-weight:900}.btn.wk-nx{display:block;width:100%;text-align:left;margin:8px 0 0;padding:12px 14px;border-radius:12px}.btn.wk-nx.hot{border:2px solid var(--outin)}.wk-nm{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px;font-weight:900}.wk-nm i{flex:none;font-style:normal;font-size:15px;background:var(--outin);color:#fff;border-radius:6px;padding:2px 8px}.wk-kd{font-size:15px}.wk-nx small{display:block;margin-top:2px;font-size:14px;font-weight:500}</style>
 <title>澄家 清掃カレンダー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -566,7 +566,7 @@ function openSheet(it){
   const sp=supplies(it);
   $("sh-kind").insertAdjacentHTML("beforeend",sp.length?'<div class="sup" style="margin-top:10px">'+sp.map(x=>'<span class="tag '+x.c+'">'+esc(x.t)+'</span>').join("")+'</div>':"");
   if(it.memo)$("sh-kind").insertAdjacentHTML("beforeend",'<div style="margin-top:10px;font-weight:600">メモ：'+esc(it.memo)+'</div>');
-  $("sh-tl").innerHTML=t;renderStaff(it);renderEdit(it);renderWork(it);
+  $("sh-tl").innerHTML=it.stay?flow(it):t;renderStaff(it);renderEdit(it);renderWork(it);
   lock();$("scrim").hidden=false;$("sheet").hidden=false;$("sheet").scrollTop=0;$("sh-close").focus({preventScroll:true});
 }
 // 詳細シートの「担当」欄。編集できる人には希望（〇△✕）つきの選択ボタンを出す
@@ -673,20 +673,37 @@ function nextJobs(it){const me=staffOf(it);if(!me.length)return[];
   const lim=(x)=>{const c=(FBY[x.f.name]||{}).ci||"";return dk(x)==="pre"||dk(x)==="outin"?"0"+(c||"15:00").padStart(5,"0"):"1"};
   return items.filter(x=>{const f=FBY[x.f.name],w=WORK[ckey(x)]||{};return x!==it&&!x.manual&&!x.del&&!x.hide&&!x.by&&f&&f.btn&&f.use&&same(x.date,it.date)&&!w.e&&staffOf(x).some(n=>me.includes(n))})
     .sort((a,b)=>lim(a)<lim(b)?-1:lim(a)>lim(b)?1:0)}
+// カードの詳細の流れ（ジン 12/14）：前のお客様 → 今日の清掃 → 次のお客様。チェックイン・アウトを1行ずつ並べない
+function flow(it){
+  const D=(x)=>same(x,TODAY)?"本日":key(x),np=(s)=>NOPPL.includes(s.site);
+  const row=(ic,cap,main,sub,hl)=>'<li'+(hl?' class="hl"':'')+'><span class="ic">'+ICON[ic]+'</span><div>'+(cap?'<div class="cap">'+cap+'</div>':'')+'<div class="t">'+main+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div></li>';
+  const note=(s)=>s.note?'<div>'+esc(s.note)+'</div>':"";
+  const guest=(s,full)=>[s.nights?s.nights+"泊":"",np(s)||(full&&s.site==="AO")?"":ppl(s)].filter(Boolean).join("・");
+  const ages=(s)=>!np(s)&&s.site==="AO"?ageTable(s):"";
+  const past=(s,cap)=>row("bed",cap,s.nights?key(s.in)+"から"+guest(s):key(s.in)+" イン"+(guest(s)?"・"+guest(s):""),note(s));
+  const ci=(FBY[it.f.name]||{}).ci;
+  const next=(s)=>{const g=guest(s,1),w=same(s.in,it.date)?D(s.in)+(ci?" "+esc(ci):""):key(s.in);return row("next","次のお客様"+(g?"（"+w+"イン）":""),g||w+"イン",ages(s)+note(s),same(s.in,it.date))};
+  const s=it.stay,work=(x,time)=>row("clean","",'<time>'+D(it.date)+(time?" "+it.start:"")+'</time><span>'+x+'</span>',"",true);
+  if(it.kind==="out")return past(s,"前のお客様")+work(KIND[dk(it)],1)+(it.next?next(it.next):row("next","次のお客様","次の予約は未確認",""));
+  if(it.kind==="pre")return(it.prevOut?row("out","前のお客様",key(it.prevOut)+" アウト",""):"")+work(KIND[dk(it)],1)+next(s);
+  const n=Math.round((it.date-s.in)/864e5)+1,tk=TASK.includes(it.kind);
+  return past(s,"滞在中のお客様（"+key(s.out)+"アウト）")+work(KIND[it.kind]+"（滞在"+n+"日目）"+(tk?"　時間未定":""),!tk);
+}
 function renderWork(it){
   const f=FBY[it.f.name];if(it.manual||it.del||it.by||!f||!f.btn||!f.use)return;
   const k=ckey(it),w=WORK[k]||{},isT=same(it.date,TODAY);
   if(!isT&&!w.s&&!w.e)return;
   const step=w.e?"":w.s?"finish":"start";
-  let h='<div class="asg wk"><h3>作業の記録</h3><p class="wk-times">開始 <b>'+esc(w.s||"—")+'</b>　完了 <b>'+esc(w.e||"—")+'</b></p>';
-  if(isT&&step)h+='<div class="btns"><button type="button" class="btn primary wk-btn" id="wk-go">'+(step==="start"?"清掃開始":"清掃完了")+'</button></div>';
+  let h='<div class="wk">'+(w.s||w.e?'<p class="wk-times">開始 <b>'+esc(w.s||"—")+'</b>　完了 <b>'+esc(w.e||"—")+'</b></p>':"");
+  if(isT&&step)h+='<button type="button" class="btn primary wk-btn'+(step==="finish"?" fin":"")+'" id="wk-go">'+(step==="start"?"清掃開始":"清掃完了")+'</button>';
   h+='<p class="msg" id="wk-msg" hidden></p>';
   const nx=isT&&(w.s||w.e)?nextJobs(it):[];
-  if(nx.length)h+='<div class="wk-next"><h3>次の清掃（残り'+nx.length+'件）</h3>'+nx.map((x,i)=>{const c=(FBY[x.f.name]||{}).ci,d=dk(x),inn=d==="pre"||d==="outin",s=(WORK[ckey(x)]||{}).s;
-    return'<button type="button" class="btn wk-nx'+(inn?" hot":"")+'" data-n="'+i+'"><b>'+esc(x.f.name)+'</b>　'+esc(KIND[d]||"")+(inn?"（"+(c?esc(c):"今日")+"イン）":"")+(s?"　開始 "+esc(s):"")+'<small>担当：'+esc(staffOf(x).join("・"))+'</small></button>'}).join("")+'</div>';
+  if(nx.length)h+='<div class="wk-next"><h3>残りの清掃（'+nx.length+'件）</h3>'+nx.map((x,i)=>{const c=(FBY[x.f.name]||{}).ci,d=dk(x),inn=d==="pre"||d==="outin",s=(WORK[ckey(x)]||{}).s;
+    return'<button type="button" class="btn wk-nx'+(inn?" hot":"")+'" data-n="'+i+'"><span class="wk-nm">'+esc(x.f.name)+(inn?'<i>'+(c?esc(c):"今日")+'イン</i>':"")+'</span><span class="wk-kd">'+esc(KIND[d]||"")+(s?"　開始 "+esc(s):"")+'</span><small>担当：'+esc(staffOf(x).join("・"))+'</small></button>'}).join("")+'</div>';
   h+='</div>';
-  $("sh-staff").insertAdjacentHTML("afterbegin",h);
-  $("sh-staff").querySelectorAll(".wk-nx").forEach(e=>e.onclick=()=>openSheet(nx[+e.dataset.n]));
+  // 種類・メモのすぐ下に出す（スクロールせずに押せるように、ジン 12/14）。sh-kind は開くたびに書き直される
+  $("sh-kind").insertAdjacentHTML("beforeend",h);
+  $("sh-kind").querySelectorAll(".wk-nx").forEach(e=>e.onclick=()=>openSheet(nx[+e.dataset.n]));
   const b=$("wk-go");if(!b)return;const label=b.textContent;
   const reset=(t)=>{const m=$("wk-msg");m.textContent=t;m.hidden=false;b.disabled=false;b.classList.remove("armed");b.textContent=label};
   b.onclick=async()=>{
@@ -694,7 +711,7 @@ function renderWork(it){
     b.disabled=true;const m=$("wk-msg");m.textContent="記録しています…";m.hidden=false;
     let d;try{d=await window.APIPOST({action:"work",id:k,step:step})}catch(e){return reset("通信できませんでした。もう一度押してください。")}
     if(d.ok){Object.assign(WORK,d.day||{});WORK[k]=d.work;window.CACHEPATCH(c=>{c.work=Object.assign(c.work||{},d.day||{});c.work[k]=d.work});render();openSheet(it);
-      const m2=$("wk-msg");m2.textContent=d.already?"すでに記録されていました。":"記録しました。";m2.hidden=false;return}
+      const m2=$("wk-msg");m2.textContent=d.already?"すでに記録されていました。":"✓ 記録しました。";m2.classList.add("ok");m2.hidden=false;return}
     reset(({not_today:"今日の予定だけ記録できます。",no_button:"この物件はボタンの対象外です。",busy:"混み合っています。少し待ってもう一度押してください。"})[d.error]||"記録できませんでした（"+d.error+"）")};
 }
 const SITEOPTS=FAC_M.filter(r=>r.use).map((f,i)=>({v:"f"+i,site:f.site,fac:f.name,label:f.site+"｜"+f.name}));
