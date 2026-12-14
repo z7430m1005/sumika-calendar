@@ -822,7 +822,8 @@ addEventListener("resize",FIT);
 // 裏で最新を読み、変わっていたら同じ月・位置のまま差し替える。保存したときは覚えている予定も書き換える。
 const OKEY=new URLSearchParams(location.search).get("k")||"";const CK="sumika-owner-"+OKEY;
 const strip=(d)=>{const o=Object.assign({},d);delete o.at;return JSON.stringify(o)};
-let CACHED=null,STARTED=false;
+// EDIT_PENDING は START より前に用意する（あとだと覚えておいた予定での表示が失敗し、画面が二重に組み立てられる。12/14 修正）
+let CACHED=null,STARTED=false,EDIT_PENDING=null;
 try{CACHED=JSON.parse(localStorage.getItem(CK)||"null")}catch(e){}
 window.CACHEPATCH=(f)=>{try{const d=JSON.parse(localStorage.getItem(CK)||"null");if(!d)return;f(d);localStorage.setItem(CK,JSON.stringify(d))}catch(e){}};
 function START(d){STARTED=true;const o=d.owner||{};

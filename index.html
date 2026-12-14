@@ -1,6 +1,7 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <style>html,body{overflow-x:clip}.day-head{grid-template-columns:28px auto minmax(0,1fr)!important}.day-meta{min-width:0;justify-content:flex-end}.minis{justify-content:flex-end;min-width:0}.minis .mini{flex:none}.day-meta .trip,.day-meta .count{flex:none;white-space:nowrap}.minis.fit{gap:2px}.minis.fit .mini{width:var(--ms);height:var(--ms)}.minis.fit .mini svg{width:calc(var(--ms)*.6);height:calc(var(--ms)*.6)}.minis.wrap{flex-wrap:wrap}.nav .lg{flex:none;display:flex;align-items:center;gap:4px;min-height:32px}.lg-msg{font-size:12px;color:var(--muted);white-space:nowrap}.lg-msg b{color:var(--accent);font-weight:900}</style>
 <script src="https://accounts.google.com/gsi/client" async></script>
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="清掃カレンダー"><meta name="theme-color" content="#FFFFFF"><style>.rf{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-width:38px;height:36px;padding:2px 4px;font-size:10px;line-height:1.15;font-weight:700;cursor:pointer}.rf b{display:block;font-size:16px;line-height:1;color:var(--accent)}.nav{gap:6px}.nav .today{padding:6px 11px}.nav .lg-msg{font-size:11px}.filters .staff-sel{flex:1;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;max-width:none;min-width:0;font-size:15px;padding:7px 12px}</style>
 <style>.tag.wrun{background:#fff1cc;color:#8a5a00}.tag.wdone{background:#dff3e4;color:#1d6b38}.wk{margin-top:14px;padding:12px;border-radius:12px;background:var(--today-bg)}.wk .wk-times{font-size:17px;font-weight:700;margin:0 0 10px}.wk .wk-times b{font-size:22px;font-weight:900}.btn.primary.wk-btn{display:block;width:100%;min-height:60px;font-size:21px;font-weight:900;padding:14px;border-radius:12px}.btn.primary.wk-btn.fin{background:var(--view);border-color:var(--view)}.btn.primary.wk-btn.armed{background:var(--outin);border-color:var(--outin);color:#fff;font-size:17px}.wk .msg{font-size:15px;font-weight:700;margin:8px 0 0}.wk .msg.ok{color:var(--view)}.sheet .tl .cap{font-size:14px;font-weight:700;color:var(--muted);padding-top:3px}.sheet .tl .cap+.t{padding-top:0}.sheet .tl .t{font-size:18px}.wk-next{margin-top:14px}.wk-next h3{margin:0 0 8px;font-size:17px;font-weight:900}.btn.wk-nx{display:block;width:100%;text-align:left;margin:8px 0 0;padding:12px 14px;border-radius:12px}.btn.wk-nx.hot{border:2px solid var(--outin)}.wk-nm{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px;font-weight:900}.wk-nm i{flex:none;font-style:normal;font-size:15px;background:var(--outin);color:#fff;border-radius:6px;padding:2px 8px}.wk-kd{font-size:15px}.wk-nx small{display:block;margin-top:2px;font-size:14px;font-weight:500}</style>
 <title>澄家 清掃カレンダー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -250,11 +251,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
         <strong id="range">10/1 〜 10/31</strong>
         <button class="icon-btn" id="next" aria-label="次の月">›</button>
       </div>
-      <button class="today" id="today">今日</button>
+      <button class="today" id="today">今日</button><button type="button" class="rf" id="rf" aria-label="最新にする"></button>
       <div class="lg" id="login"><div id="lg-btn"></div><span class="lg-msg" id="lg-msg"></span></div>
     </div>
     <div class="filters" role="group" aria-label="現場で絞り込む">
-      <button class="chip" id="f-all" data-f="all" aria-pressed="true">すべて</button>
+      <select class="staff-sel" id="f-all" aria-label="現場で絞り込む"><option value="all">すべての現場 ▼</option></select>
       <select class="staff-sel" id="staff-f" aria-label="スタッフで絞り込む"><option value="">スタッフ ▼</option></select>
     </div>
     <div class="legend" aria-label="色とアイコンの意味">
@@ -331,7 +332,7 @@ const NOPPL=[...new Set(FAC_M.filter(r=>!r.ppl).map(r=>r.site))]; // 人数を�
 const FSITES=(()=>{const m={};FAC_M.filter(r=>r.use).forEach(r=>{if(!m[r.site]||r.chip<m[r.site].chip)m[r.site]={chip:r.chip,label:r.label}});
   const a=Object.keys(m).sort((x,y)=>m[x].chip-m[y].chip);
   const e=(s)=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  document.getElementById("f-all").insertAdjacentHTML("afterend",a.map(s=>'<button class="chip" data-f="'+e(s)+'" aria-pressed="false">'+e(m[s].label)+'</button>').join(""));
+  document.getElementById("f-all").insertAdjacentHTML("beforeend",a.map(s=>'<option value="'+e(s)+'">'+e(m[s].label)+'</option>').join(""));
   return a})(); // 人数を表示しない現場
 const KIND={focus:"重点清掃",meeting:"商談",viewing:"内覧",other:"その他の作業",out:"アウト清掃",outin:"アウトイン清掃",pre:"事前清掃",pool:"３泊プール清掃",mid:"中間清掃",plant:"プラント1.2清掃",towel:"タオル交換・プール確認"};
 const TASK=["plant","towel"];
@@ -438,7 +439,7 @@ const ORD=(it)=>FBY[it.f.name]?FBY[it.f.name].order:500;
 items.sort((a,b)=>a.date-b.date||RANK[dk(a)]-RANK[dk(b)]||tmin(a.start)-tmin(b.start)||ORD(a)-ORD(b));
 
 let filter="all",staffF="";
-try{const s=localStorage.getItem("sumika-filter");if(s)filter=s}catch(e){}
+
 if(filter!=="all"&&!FSITES.includes(filter))filter="all";
 
 const $=(id)=>document.getElementById(id);
@@ -502,7 +503,7 @@ function cardHTML(it,i){
 }
 
 function render(){
-  document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.f===filter)));
+  {const c=$("f-all");c.value=filter;c.classList.toggle("on",filter!=="all")}
   const list=items.map((it,i)=>({it,i})).filter(x=>!x.it.hide&&(!x.it.del||canWrite)&&(filter==="all"||x.it.f.site===filter)&&(!staffF||staffOf(x.it).includes(staffF))&&mi(x.it.date)>=1&&(x.it.manual||isLoaded(x.it.f.site,mi(x.it.date))));
   const M=month-1;const last=new Date(Y,month,0).getDate();
   const ML=mlab(month);$("range").textContent=(month>12?(Y+Math.floor((month-1)/12))+"年 ":"")+ML+"/1 〜 "+ML+"/"+last;
@@ -616,7 +617,7 @@ $("days").addEventListener("click",e=>{
     const sec=h.closest(".day");const open=sec.dataset.open!=="true";sec.dataset.open=String(open);h.setAttribute("aria-expanded",String(open));
   }
 });
-document.querySelectorAll(".chip").forEach(c=>c.addEventListener("click",()=>{filter=c.dataset.f;try{localStorage.setItem("sumika-filter",filter)}catch(e){}render()}));
+$("f-all").addEventListener("change",()=>{filter=$("f-all").value;render()});
 // スタッフで絞り込む（その人が担当のカードだけ表示。選択は覚えない）
 {const sf=$("staff-f");if(sf){const names=[...new Set(STAFF.concat(...Object.values(ASSIGN)))];
   sf.innerHTML='<option value="">スタッフ ▼</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");
@@ -824,7 +825,8 @@ addEventListener("resize",FIT);
 // 裏で最新を読み、変わっていたら同じ月・位置のまま差し替える。保存したときは覚えている予定も書き換える。
 const CK="sumika-data";
 const strip=(d)=>{const o=Object.assign({},d);delete o.at;return JSON.stringify(o)};
-let CACHED=null,STARTED=false;
+// EDIT_PENDING は START より前に用意する（あとだと覚えておいた予定での表示が失敗し、画面が二重に組み立てられる。12/14 修正）
+let CACHED=null,STARTED=false,EDIT_PENDING=null;
 try{CACHED=JSON.parse(localStorage.getItem(CK)||"null")}catch(e){}
 window.CACHEPATCH=(f)=>{try{const d=JSON.parse(localStorage.getItem(CK)||"null");if(!d)return;f(d);localStorage.setItem(CK,JSON.stringify(d))}catch(e){}};
 function START(d){STARTED=true;if(d.info&&d.info.src)document.getElementById("src").textContent=d.info.src;APP(d);if(EDIT_PENDING)APPEDIT(true,EDIT_PENDING)}
@@ -841,7 +843,7 @@ fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWN
 
 // ===== 編集する人のGoogleログイン（右上）。ログインできた人にだけ担当えらびを出す =====
 // 一度Googleでログインできたら、アプリの「ログイン中の印」をこの端末に覚えておき、次からはそれで入る（60日。ジン 12/5「一度ログインするだけで」）
-let ID_TOKEN=null,SESSION=null,EDIT_PENDING=null;
+let ID_TOKEN=null,SESSION=null;
 try{SESSION=localStorage.getItem("sumika-sess")}catch(e){}
 const POST_URL="https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec";
 const LGMSG={not_editor:"このアカウントは編集できる人に登録されていません",bad_token:"ログインを確かめられませんでした。もう一度ログインしてください",
@@ -869,5 +871,28 @@ if(SESSION){document.getElementById("lg-btn").hidden=true;whoami()}  // 覚え�
 (function initLogin(n){if(!(window.google&&google.accounts&&google.accounts.id)){if(n<50)setTimeout(()=>initLogin(n+1),200);return}
   google.accounts.id.initialize({client_id:"300192131568-vribftjjn3rsshu5t4gbahs0ir9v9hr2.apps.googleusercontent.com",callback:onLogin,ux_mode:"popup"});
   google.accounts.id.renderButton(document.getElementById("lg-btn"),{type:"icon",theme:"outline",size:"medium",shape:"circle",locale:"ja"})})(0);
+
+(function(){
+  const DAY0=new Date().toDateString(),b=document.getElementById("rf"),el=(i)=>document.getElementById(i);
+  let last=Date.now(),hid=0,busy=false;
+  const stamp=()=>{const n=new Date();b.innerHTML="<b>↻</b>"+n.getHours()+":"+String(n.getMinutes()).padStart(2,"0")};
+  const again=()=>{window.RELOADKEEP?RELOADKEEP():location.reload()};
+  const editing=()=>!el("fsheet").hidden,open=()=>editing()||!el("sheet").hidden;
+  async function check(force){
+    if(new Date().toDateString()!==DAY0&&!editing())return location.reload();
+    if(busy||(!force&&Date.now()-last<20000))return;
+    busy=true;last=Date.now();if(force)b.innerHTML="<b>↻</b>更新中";
+    try{const t=await fetch("https://script.google.com/macros/s/AKfycbwZ7LjQODOvgXF3-PNANTYnVeW34cAcWNe_LfLGwBE1iasC-rk3vSoLkOOh4EVZiRCe5w/exec?api=data").then(r=>r.text()),d=JSON.parse(t),old=localStorage.getItem(CK);
+      localStorage.setItem(CK,t);
+      if(!old||strip(JSON.parse(old))!==strip(d))(function swap(){if(open())return setTimeout(swap,1000);again()})();
+      stamp()}
+    catch(e){b.innerHTML="<b>↻</b>圏外？"}
+    busy=false}
+  const back=()=>{if(hid&&Date.now()-hid>1800000&&!open()){hid=0;return location.reload()}hid=0;check()};
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)hid=Date.now();else back()});
+  addEventListener("pageshow",e=>{if(e.persisted)back()});
+  setInterval(()=>{if(!document.hidden)check()},300000);
+  b.onclick=()=>check(true);stamp();
+})();
 </script>
 </body></html>
