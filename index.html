@@ -111,6 +111,7 @@ main{max-width:980px;margin:0 auto;padding-block:8px 40px}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;padding:0 16px 14px;align-items:start}
 .day[data-open="false"] .cards{display:none}
+.cards.mas{grid-auto-rows:1px;row-gap:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:0;overflow:hidden;text-align:left;cursor:pointer;display:flex;flex-direction:column;width:100%}
 .card:hover{border-color:var(--accent)}
 .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -526,7 +527,13 @@ function render(){
       (todays.length?'<div class="cards">'+todays.map(x=>cardHTML(x.it,x.i)).join("")+'</div>':'')+'</section>';
   }
   $("days").innerHTML=html;
+  requestAnimationFrame(packCards);
 }
+// カードの高さに合わせて上に詰める（となりのカードが長くても空白を作らない）
+function packCards(){document.querySelectorAll(".cards").forEach(g=>{if(!g.offsetParent)return;g.classList.remove("mas");const cs=[...g.children];cs.forEach(c=>c.style.gridRowEnd="");const hs=cs.map(c=>c.getBoundingClientRect().height);g.classList.add("mas");cs.forEach((c,i)=>{c.style.gridRowEnd="span "+Math.max(1,Math.ceil(hs[i]+8))})})}
+addEventListener("resize",()=>requestAnimationFrame(packCards));
+document.addEventListener("click",()=>requestAnimationFrame(packCards));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>packCards());
 
 const ICON={
   in:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><circle cx="15" cy="12" r="1" fill="currentColor"/></svg>',
