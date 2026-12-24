@@ -472,7 +472,7 @@ function cardHTML(it,i){
   const nx=it.kind==="out"?it.next:null;
   const tc=(n)=>/変更|キャンセル|確認/.test(n)?"tag warn":"tag";
   if(s&&s.note) tags.push('<span class="'+tc(s.note)+'">'+(it.kind==="out"?"OUT：":"")+esc(s.note)+'</span>');
-  if(nx&&nx.note) tags.push('<span class="'+tc(nx.note)+'">IN：'+esc(nx.note)+'</span>');
+  if(nx&&nx.note&&!(s&&s.note===nx.note)) tags.push('<span class="'+tc(nx.note)+'">IN：'+esc(nx.note)+'</span>');
   const who=it.kind==="out"?nx:s;
   if(who&&who.people==null&&!NOPPL.includes(who.site)&&!(who.site==="AO"&&who.detail)) tags.push('<span class="tag warn">人数未確認</span>');
   // 2列表示用のコンパクトな行：「IN 10/1 当日」＋「1泊・大人1名」
@@ -564,7 +564,7 @@ function openSheet(it){
     t=li("clean",KIND[it.kind],key(it.date),"時間はTimeTreeで未定。お客さんの宿泊とは別の作業",true);
   }else if(it.kind==="out"){
     t=li("in","チェックイン",key(s.in))+stay+li("out","チェックアウト",key(s.out))+clean+
-      (it.next?li("next","次のチェックイン",key(it.next.in),(it.next.nights?it.next.nights+"泊":"")+(NOPPL.includes(it.next.site)?"":it.next.site==="AO"?ageTable(it.next):"・"+ppl(it.next))+(it.next.note?'<div>'+esc(it.next.note)+'</div>':""),true):li("next","次のチェックイン",null,"次の予約は未確認"));
+      (it.next?li("next","次のチェックイン",key(it.next.in),(it.next.nights?it.next.nights+"泊":"")+(NOPPL.includes(it.next.site)?"":it.next.site==="AO"?ageTable(it.next):"・"+ppl(it.next))+(it.next.note&&!(it.stay&&it.stay.note===it.next.note)?'<div>'+esc(it.next.note)+'</div>':""),true):li("next","次のチェックイン",null,"次の予約は未確認"));
   }else if(it.kind==="pre"){
     t=(it.prevOut?li("out","前回のチェックアウト",key(it.prevOut),"その後、部屋が空いていた"):"")+clean+li("in","チェックイン",key(s.in))+stay+li("out","チェックアウト",key(s.out));
   }else{
