@@ -365,7 +365,7 @@ const EXFROM=new Date(2026,8,25); // 備品の表示はこの日以降
 // 「BBQ設置」「ベッド追加」は、その滞在に事前清掃があれば事前清掃のカードに出す（ほかは直前のアウト清掃のカード）
 const supplies=(it)=>supplies0(it).concat((it.pj||[]).map(x=>({c:"prep",t:x})));
 const supplies0=(it)=>{const r=[];if(it.date<EXFROM)return r;const s=it.stay,n=it.next;
-  if(it.kind==="pre"){if(s&&(s.x.eb||s.x.ebpre))r.push({c:"prep",t:"ベッド追加"});if(s&&s.x.bbq)r.push({c:"prep",t:"BBQ設置"});if(s&&s.x.dia)r.push({c:"prep",t:"ダイヤモンド会員（シャンパンの設置を確認）"});return r}
+  if(it.kind==="pre"){if(s&&(s.x.eb||s.x.ebpre))r.push({c:"prep",t:"ベッド追加"});if(s&&s.x.bbq)r.push({c:"prep",t:"BBQ設置"});if(s&&(it.f.name==="AOヤンバル"||it.f.name==="アマハジ")){r.push({c:"prep",t:s.x.dia?"ダイヤモンド会員：あり（シャンパンの設置を確認）":"ダイヤモンド会員：なし（シャンパンが置いてあれば片付ける）"});r.push({c:"prep",t:s.x.bb?"ベビーベッド：あり（設置を確認）":"ベビーベッド：なし（置いてあれば片付ける）"})}return r}   // イン前はチェックのみ（ジン 12/29）
   if(it.kind!=="out")return r;
   if(s&&s.x.bbq)r.push({c:"collect",t:"BBQ回収"});
   if(n&&n.x.eb&&!(it.f.pre&&n.in>it.date))r.push({c:"prep",t:"ベッド追加"});   // 事前清掃がある滞在は事前清掃のカードに出す（ジン 11/19：DX 11/19で漏れた）
